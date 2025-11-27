@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Симулятор газового пробоя</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f9f9fb;
+      color: #222;
+      line-height: 1.5;
+      padding: 1rem;
+    }
+
+    h1, h2, h3, h4 {
+      margin-bottom: 0.75rem;
+      color: #1a365d;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr;
+      gap: 1.5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1024px) {
+      .container {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+    }
+
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+
+    .panel h2 {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #eee;
+    }
+
+    label {
+      display: block;
+      margin: 0.75rem 0 0.25rem;
+      font-weight: 600;
+      color: #333;
+    }
+
+    input[type="range"], select {
+      width: 100%;
+      padding: 0.25rem;
+      margin-bottom: 0.5rem;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    .value-display {
+      background: #f0f4f8;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-family: monospace;
+      margin-top: 0.25rem;
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 400px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .explanation {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #f0f9ff;
+      border-left: 4px solid #3182ce;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .explanation p {
+      margin-bottom: 0.75rem;
+    }
+
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      padding: 0.75rem;
+      background: #e6f7ff;
+      border-radius: 8px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 30px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 30px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: #3182ce;
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(30px);
+    }
+
+    .tasks {
+      margin-top: 1.25rem;
+    }
+
+    .tasks h3 {
+      margin-bottom: 0.5rem;
+    }
+
+    .tasks ol {
+      padding-left: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .tasks li {
+      margin-bottom: 0.5rem;
+    }
+
+    .teacher-tips {
+      margin-top: 1.5rem;
+      border-top: 1px solid #eee;
+      padding-top: 1rem;
+    }
+
+    .teacher-tips summary {
+      font-weight: 600;
+      cursor: pointer;
+      color: #2c5282;
+    }
+
+    .teacher-tips-content {
+      margin-top: 0.75rem;
+      padding-left: 1rem;
+    }
+
+    .status-indicator {
+      font-weight: bold;
+      margin-top: 0.75rem;
+      padding: 0.5rem;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .safe { background-color: #e6fffa; color: #2c7a7b; }
+    .near-breakdown { background-color: #fff8dc; color: #b7791f; }
+    .breakdown { background-color: #fed7d7; color: #c53030; }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <h1>Симулятор газового пробоя</h1>
+
+  <div class="mode-toggle">
+    <span>Режим:</span>
+    <label class="toggle-switch">
+      <input type="checkbox" id="modeToggle">
+      <span class="slider"></span>
+    </label>
+    <span id="modeLabel">Бакалавриат</span>
+  </div>
+
+  <div class="container">
+    <!-- Панель параметров -->
+    <div class="panel" id="paramsPanel">
+      <h2>Параметры</h2>
+
+      <label for="voltage">Напряжение U, кВ</label>
+      <input type="range" id="voltage" min="0" max="100" step="1" value="30">
+      <div class="value-display" id="voltageValue">30 кВ</div>
+
+      <label for="distance">Расстояние h, мм</label>
+      <input type="range" id="distance" min="1" max="100" step="1" value="10">
+      <div class="value-display" id="distanceValue">10 мм</div>
+
+      <!-- Блок давления/газа виден только в режиме бакалавриата -->
+      <div id="gasPanel">
+        <label for="gasType">Тип газа</label>
+        <select id="gasType">
+          <option value="air">Воздух (н.у.)</option>
+          <option value="low">Разреженный воздух</option>
+          <option value="high">Повышенное давление</option>
+        </select>
+      </div>
+
+      <div class="explanation" id="simpleExplanation">
+        <p>Электрическое поле в промежутке: <strong>E = U / h</strong>.</p>
+        <p>Если поле достаточно сильное, электроны разгоняются и выбивают новые электроны из молекул газа — начинается лавина ионизации, приводящая к искровому пробою.</p>
+      </div>
+    </div>
+
+    <!-- Панель визуализации -->
+    <div class="panel">
+      <h2>Визуализация</h2>
+      <div class="canvas-container">
+        <canvas id="simulationCanvas"></canvas>
+      </div>
+      <div class="status-indicator" id="statusIndicator"></div>
+    </div>
+
+    <!-- Пояснения и задания -->
+    <div class="panel">
+      <h2>Объяснение и задания</h2>
+
+      <div id="detailedExplanation" class="explanation">
+        <p><strong>Физический процесс:</strong></p>
+        <p>Когда электрон ускоряется в электрическом поле, он может удариться о молекулу газа и выбить из неё ещё один электрон (ударная ионизация). Новые электроны тоже ускоряются и создают новые удары — так формируется электронная лавина.</p>
+        <p>Если поле достаточно сильное, лавины сливаются в стример — проводящий канал, соединяющий электроды. Это вызывает искровой пробой — резкий скачок тока и яркую вспышку.</p>
+
+        <p><strong>Условие пробоя:</strong></p>
+        <p>Пробой происходит, когда среднее поле <strong>E = U / h</strong> превышает критическое значение <strong>E_кр</strong>, зависящее от давления газа:</p>
+        <ul style="margin-left: 1.25rem; margin-top: 0.5rem;">
+          <li>Воздух (н.у.): E_кр ≈ 30 кВ/см</li>
+          <li>Разреженный воздух: E_кр ниже</li>
+          <li>Повышенное давление: E_кр выше</li>
+        </ul>
+      </div>
+
+      <div class="tasks">
+        <h3>Задания:</h3>
+        <ol>
+          <li>Подберите U и h так, чтобы поле было в два раза меньше критического. Что происходит в визуализации?</li>
+          <li>Сделайте поле чуть меньше критического. Что вы видите? Как это связано с лавинной ионизацией?</li>
+          <li>Попробуйте уменьшить давление. Как изменится критическое поле и порог пробоя?</li>
+          <li>Переключите в режим «Школьник». Сформулируйте простое объяснение для 9-классника, почему искра проскакивает не всегда.</li>
+        </ol>
+      </div>
+
+      <!-- Расчётные данные -->
+      <div class="explanation" id="calcResults">
+        <p><strong>Текущие значения:</strong></p>
+        <p>U = <span id="uValue">30</span> кВ</p>
+        <p>h = <span id="hValue">10</span> мм</p>
+        <p>E = <span id="eValue">30</span> кВ/см</p>
+        <p>E<sub>кр</sub> = <span id="ecritValue">30</span> кВ/см</p>
+        <p>k = E / E<sub>кр</sub> = <span id="kValue">1.00</span></p>
+        <p>Режим: <span id="regimeText">Лавинно-стримерная стадия</span></p>
+      </div>
+
+      <!-- Блок для школьного режима -->
+      <div class="explanation hidden" id="schoolExplanation">
+        <p>Электрическое поле <strong>E = U / h</strong> «разгоняет» электроны. Если поле слабое — почти ничего не происходит. Если поле сильное — электроны сталкиваются с молекулами, создавая лавину и искру!</p>
+      </div>
+
+      <!-- Индикатор для школьного режима -->
+      <div class="status-indicator hidden" id="schoolIndicator"></div>
+    </div>
+  </div>
+
+  <div class="teacher-tips">
+    <details>
+      <summary>Подсказки для учителя</summary>
+      <div class="teacher-tips-content">
+        <p><strong>Связь со школьным курсом:</strong></p>
+        <ul style="padding-left: 1.25rem; margin-top: 0.5rem;">
+          <li>Тема «Электрическое поле»: напряжённость E = U / d — основа понимания разрядов.</li>
+          <li>Молния в грозовом облаке — природный пример газового пробоя между облаком и землёй (или между облаками).</li>
+          <li>Пробой в изоляции проводов происходит при превышении допустимого напряжения на участке — важно для техники безопасности.</li>
+          <li>Свечение газоразрядных ламп — результат не пробоя, а тлеющего разряда (E < E_кр).</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    // --- ПАРАМЕТРЫ СИМУЛЯЦИИ ---
+    // Критическое поле для разных газов (в кВ/см)
+    const ECritValues = {
+      'air': 30.0,      // воздух при нормальном давлении
+      'low': 15.0,      // разреженный воздух (примерно при 0.5 атм)
+      'high': 45.0      // повышенное давление (примерно 1.5 атм)
+    };
+
+    // Электроды
+    const electrodeHeight = 20;   // высота электродов (в пикселях)
+    const electrodePadding = 40;  // отступ от краёв канваса
+
+    // Частицы
+    let particles = [];           // массив электронов
+    let sparks = [];              // вспышки при ионизации
+    let streamers = [];           // стримеры при пробое
+
+    // DOM элементы
+    const modeToggle = document.getElementById('modeToggle');
+    const modeLabel = document.getElementById('modeLabel');
+    const gasPanel = document.getElementById('gasPanel');
+    const detailedExplanation = document.getElementById('detailedExplanation');
+    const calcResults = document.getElementById('calcResults');
+    const schoolExplanation = document.getElementById('schoolExplanation');
+    const schoolIndicator = document.getElementById('schoolIndicator');
+    const statusIndicator = document.getElementById('statusIndicator');
+
+    const voltageSlider = document.getElementById('voltage');
+    const distanceSlider = document.getElementById('distance');
+    const gasTypeSelect = document.getElementById('gasType');
+
+    const voltageValue = document.getElementById('voltageValue');
+    const distanceValue = document.getElementById('distanceValue');
+
+    const uValue = document.getElementById('uValue');
+    const hValue = document.getElementById('hValue');
+    const eValue = document.getElementById('eValue');
+    const ecritValue = document.getElementById('ecritValue');
+    const kValue = document.getElementById('kValue');
+    const regimeText = document.getElementById('regimeText');
+
+    const canvas = document.getElementById('simulationCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Инициализация канваса
+    function initCanvas() {
+      const container = canvas.parentElement;
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+
+    window.addEventListener('resize', initCanvas);
+
+    // Обновление отображения параметров
+    function updateDisplay() {
+      const U_kV = parseFloat(voltageSlider.value);
+      const h_mm = parseFloat(distanceSlider.value);
+      const gasType = gasTypeSelect.value;
+
+      // Обновление подписей
+      voltageValue.textContent = `${U_kV} кВ`;
+      distanceValue.textContent = `${h_mm} мм`;
+
+      // Расчёт полей
+      const h_m = h_mm / 1000;              // перевод мм в метры
+      const U_V = U_kV * 1000;              // перевод кВ в вольты
+      const E_V_per_m = U_V / h_m;          // E = U / h (В/м)
+      const E_kV_per_cm = E_V_per_m / 100000; // перевод В/м в кВ/см (1 кВ/см = 100000 В/м)
+
+      const E_crit = ECritValues[gasType];  // критическое поле для выбранного газа
+      const k = E_kV_per_cm / E_crit;
+
+      // Обновление расчётных данных
+      uValue.textContent = U_kV.toFixed(1);
+      hValue.textContent = h_mm.toFixed(1);
+      eValue.textContent = E_kV_per_cm.toFixed(2);
+      ecritValue.textContent = E_crit.toFixed(1);
+      kValue.textContent = k.toFixed(2);
+
+      // Определение режима
+      let regimeDesc, statusClass, statusText;
+      if (k < 0.5) {
+        regimeDesc = "Единичные ионизации, нет устойчивой лавины";
+        statusClass = "safe";
+        statusText = "Безопасно";
+      } else if (k < 1) {
+        regimeDesc = "Начинается лавинная ионизация, возможно тлеющее свечение";
+        statusClass = "near-breakdown";
+        statusText = "Почти пробой";
+      } else if (k < 1.3) {
+        regimeDesc = "Лавинно-стримерная стадия, близко к искровому пробою";
+        statusClass = "near-breakdown";
+        statusText = "Почти пробой";
+      } else {
+        regimeDesc = "Искровой пробой, сильный ток и яркая вспышка";
+        statusClass = "breakdown";
+        statusText = "Искра!";
+      }
+
+      regimeText.textContent = regimeDesc;
+      statusIndicator.textContent = regimeDesc;
+      statusIndicator.className = `status-indicator ${statusClass}`;
+
+      schoolIndicator.textContent = statusText;
+      schoolIndicator.className = `status-indicator ${statusClass}`;
+
+      // Обновление визуализации
+      updateSimulation(k, regimeDesc);
+    }
+
+    // Управление видимостью в зависимости от режима
+    function toggleMode() {
+      const isSchoolMode = modeToggle.checked;
+      modeLabel.textContent = isSchoolMode ? 'Школьник (8–9 кл.)' : 'Бакалавриат';
+
+      // Скрытие/показ сложных элементов
+      gasPanel.classList.toggle('hidden', isSchoolMode);
+      detailedExplanation.classList.toggle('hidden', isSchoolMode);
+      calcResults.classList.toggle('hidden', isSchoolMode);
+      schoolExplanation.classList.toggle('hidden', !isSchoolMode);
+      schoolIndicator.classList.toggle('hidden', !isSchoolMode);
+
+      // В школьном режиме фиксируем тип газа на "воздух"
+      if (isSchoolMode) {
+        gasTypeSelect.value = 'air';
+      }
+
+      updateDisplay();
+    }
+
+    // --- ВИЗУАЛИЗАЦИЯ ---
+    function resetSimulation() {
+      particles = [];
+      sparks = [];
+      streamers = [];
+    }
+
+    function addParticle() {
+      // Добавляем электрон у катода (нижний электрод — отрицательный)
+      particles.push({
+        x: Math.random() * (canvas.width - 2 * electrodePadding) + electrodePadding,
+        y: canvas.height - electrodePadding,
+        vx: 0,
+        vy: -2, // движение вверх (к аноду)
+        age: 0,
+        maxAge: 200
+      });
+    }
+
+    function updateSimulation(k, regime) {
+      resetSimulation();
+
+      // В школьном режиме упрощаем визуализацию
+      const isSchoolMode = modeToggle.checked;
+      const probBranch = Math.min(k * 0.8, 0.95); // вероятность ветвления
+
+      // Запускаем стартовую частицу
+      if (k > 0.1) {
+        addParticle();
+      }
+
+      // Если пробой — генерируем стримеры
+      if (k >= 1.3) {
+        const numStreamers = Math.min(Math.floor(k * 5), 15);
+        for (let i = 0; i < numStreamers; i++) {
+          streamers.push({
+            x1: Math.random() * (canvas.width - 2 * electrodePadding) + electrodePadding,
+            y1: canvas.height - electrodePadding,
+            x2: Math.random() * (canvas.width - 2 * electrodePadding) + electrodePadding,
+            y2: electrodePadding,
+            life: 30
+          });
+        }
+      }
+    }
+
+    function drawSimulation() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Рисуем электроды
+      ctx.fillStyle = '#4a5568';
+      // Анод (верхний, положительный)
+      ctx.fillRect(electrodePadding, electrodePadding, canvas.width - 2 * electrodePadding, electrodeHeight);
+      // Катод (нижний, отрицательный)
+      ctx.fillRect(electrodePadding, canvas.height - electrodePadding - electrodeHeight, canvas.width - 2 * electrodePadding, electrodeHeight);
+
+      // Рисуем силовые линии (условно вертикальные)
+      ctx.strokeStyle = '#cbd5e0';
+      ctx.setLineDash([5, 5]);
+      const lineCount = 8;
+      const spacing = (canvas.width - 2 * electrodePadding) / (lineCount - 1);
+      for (let i = 0; i < lineCount; i++) {
+        const x = electrodePadding + i * spacing;
+        ctx.beginPath();
+        ctx.moveTo(x, electrodePadding + electrodeHeight);
+        ctx.lineTo(x, canvas.height - electrodePadding - electrodeHeight);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Рисуем стримеры (при пробое)
+      for (let i = streamers.length - 1; i >= 0; i--) {
+        const s = streamers[i];
+        if (s.life <= 0) {
+          streamers.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = `rgba(255, 100, 100, ${s.life / 30})`;
+        ctx.lineWidth = 2 + Math.random() * 2;
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+        ctx.stroke();
+        s.life--;
+      }
+
+      // Рисуем вспышки
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const spark = sparks[i];
+        if (spark.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(255, 0, 0, ${spark.life / 10})`;
+        ctx.beginPath();
+        ctx.arc(spark.x, spark.y, 3 + spark.life, 0, Math.PI * 2);
+        ctx.fill();
+        spark.life--;
+      }
+
+      // Рисуем электроны
+      for (const p of particles) {
+        ctx.fillStyle = '#2b6cb0';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function animate() {
+      drawSimulation();
+
+      // Обновление состояния частиц
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.y += p.vy;
+        p.age++;
+
+        // Вероятность генерации новых частиц зависит от k
+        const k = parseFloat(kValue.textContent) || 0;
+        if (Math.random() < k * 0.05 && p.age > 10) {
+          // Создаём новую частицу (ветвление)
+          particles.push({
+            x: p.x + (Math.random() - 0.5) * 20,
+            y: p.y,
+            vx: (Math.random() - 0.5) * 2,
+            vy: -2 + Math.random() * 0.5,
+            age: 0,
+            maxAge: 200
+          });
+          // Создаём вспышку
+          sparks.push({ x: p.x, y: p.y, life: 8 });
+        }
+
+        // Удаление частиц, достигших анода или старых
+        if (p.y < electrodePadding + electrodeHeight || p.age > p.maxAge) {
+          particles.splice(i, 1);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // --- ИНИЦИАЛИЗАЦИЯ ---
+    initCanvas();
+    toggleMode(); // Применяем начальный режим
+    updateDisplay();
+
+    // События
+    modeToggle.addEventListener('change', toggleMode);
+    voltageSlider.addEventListener('input', updateDisplay);
+    distanceSlider.addEventListener('input', updateDisplay);
+    gasTypeSelect.addEventListener('change', updateDisplay);
+
+    // Запуск анимации
+    animate();
+
+    // Тест-кейсы (проверка при загрузке)
+    // При U=30 кВ, h=10 мм, воздух — должно быть k≈1
+  </script>
+</body>
+</html>
+
